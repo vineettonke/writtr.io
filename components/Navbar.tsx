@@ -8,11 +8,14 @@ export default async function Navbar() {
     let plan = 'FREE';
 
     if (user) {
-        const dbUser = await db.user.findUnique({
-            where: { email: user.emailAddresses[0].emailAddress }
-        });
-        credits = dbUser?.credits ?? 0;
-        plan = dbUser?.plan ?? 'FREE';
+        const userEmail = user.emailAddresses?.[0]?.emailAddress;
+        if (userEmail) {
+            const dbUser = await db.user.findUnique({
+                where: { email: userEmail }
+            });
+            credits = dbUser?.credits ?? 0;
+            plan = (dbUser?.plan as string) ?? 'FREE';
+        }
     }
 
     return <NavbarClient credits={credits} plan={plan} />;

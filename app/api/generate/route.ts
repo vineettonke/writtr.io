@@ -15,6 +15,24 @@ export async function POST(req: Request) {
         }
 
         const { text, platform } = await req.json();
+
+        // Validate text input
+        if (!text || typeof text !== 'string' || !text.trim()) {
+            return NextResponse.json(
+                { error: 'Text is required and must be a non-empty string.' },
+                { status: 400 }
+            );
+        }
+
+        // Validate platform input
+        const validPlatforms = ['twitter', 'linkedin', 'instagram'];
+        if (!platform || !validPlatforms.includes(platform)) {
+            return NextResponse.json(
+                { error: `Invalid platform. Must be one of: ${validPlatforms.join(', ')}` },
+                { status: 400 }
+            );
+        }
+
         const apiKey = process.env.GEMINI_API_KEY;
 
         if (!apiKey) {
@@ -25,21 +43,28 @@ export async function POST(req: Request) {
         }
 
         // 1. Sync User to DB if not exists
+        const userEmail = user.emailAddresses?.[0]?.emailAddress;
+        if (!userEmail) {
+            return NextResponse.json(
+                { error: 'User email not found.' },
+                { status: 400 }
+            );
+        }
+
         let dbUser = await db.user.findUnique({
-            where: { email: user.emailAddresses[0].emailAddress }
+            where: { email: userEmail }
         });
 
         if (!dbUser) {
             dbUser = await db.user.create({
                 data: {
-                    email: user.emailAddresses[0].emailAddress,
-                    id: user.id, // Use Clerk ID as DB ID
+                    email: userEmail
                 }
             });
         }
 
         // 2. Check Credits
-        if (dbUser.credits <= 0 && dbUser.plan === 'FREE') {
+        if (dbUser.credits <= 0) {
             return NextResponse.json(
                 { error: 'You have reached your monthly limit. Please upgrade to Pro.' },
                 { status: 403 }
@@ -48,7 +73,7 @@ export async function POST(req: Request) {
 
         // 3. Generate Content
         const genAI = new GoogleGenerativeAI(apiKey);
-        const model = genAI.getGenerativeModel({ model: 'gemini-2.0-flash' });
+        const model = genAI.getGenerativeModel({ model: 'gemini-1.5-flash' });
 
         let prompt = '';
 
@@ -108,11 +133,13 @@ export async function POST(req: Request) {
         ]);
 
         return NextResponse.json({ result: generatedText });
-    } catch (error: any) {
-        console.error('Detailed API Error:', error);
-        return NextResponse.json(
-            { error: `Failed to generate content: ${error.message || 'Unknown error'}` },
-            { status: 500 }
-        );
+    } catch (error: unknown) {
+        if (error instanceof Error) {
+            console.error('[GENERATION_ERROR]', error);
+            return NextResponse.json({ error: error.message }, { status: 500 });
+        } else {
+            console.error('[GENERATION_ERROR]', error);
+            return NextResponse.json({ error: 'An unknown error occurred.' }, { status: 500 });
+        }
     }
 }
