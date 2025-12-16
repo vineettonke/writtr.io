@@ -1,0 +1,38 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Plan {
+  FREE
+  PRO
+}
+
+model User {
+  id                   String    @id @default(cuid())
+  email                String    @unique
+  stripeCustomerId     String?   @unique
+  stripeSubscriptionId String?   @unique
+  stripePriceId        String?
+  currentPeriodEnd     DateTime?
+  plan                 Plan      @default(FREE)
+  credits              Int       @default(3)
+  createdAt            DateTime  @default(now())
+  
+  generations Generation[]
+}
+
+model Generation {
+  id            String   @id @default(cuid())
+  userId        String
+  originalText  String
+  generatedText String
+  platform      String
+  createdAt     DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id])
+}

@@ -1,5 +1,6 @@
 import RemixGenerator from '@/components/RemixGenerator';
 import { Sparkles, Twitter, Linkedin, Instagram } from 'lucide-react';
+import Navbar from '@/components/Navbar';
 
 export default function Home() {
   return (
@@ -14,34 +15,7 @@ export default function Home() {
 
       <div className="relative z-10 flex flex-col items-center">
         {/* Navigation */}
-        <header className="w-full sticky top-0 z-50 backdrop-blur-md border-b border-white/5">
-          <div className="max-w-7xl mx-auto px-6 h-20 flex justify-between items-center">
-            <div className="flex items-center gap-3 cursor-pointer group">
-              <div className="w-10 h-10 bg-gradient-to-br from-blue-500 to-purple-600 rounded-xl flex items-center justify-center shadow-lg shadow-purple-500/20 group-hover:shadow-purple-500/40 transition-all duration-300">
-                <Sparkles size={20} className="text-white" />
-              </div>
-              <h1 className="text-2xl font-bold tracking-tight bg-clip-text text-transparent bg-gradient-to-r from-white to-gray-400">
-                Writtr<span className="text-blue-500">.io</span>
-              </h1>
-            </div>
-
-            <nav className="hidden md:flex gap-8 text-sm font-medium text-gray-400">
-              {['Features', 'Pricing', 'Showcase'].map((item) => (
-                <a key={item} href="#" className="hover:text-white transition-colors relative group py-1">
-                  {item}
-                  <span className="absolute bottom-0 left-0 w-0 h-0.5 bg-blue-500 transition-all duration-300 group-hover:w-full" />
-                </a>
-              ))}
-            </nav>
-
-            <div className="flex items-center gap-4">
-              <a href="#" className="hidden md:block text-sm font-medium text-gray-300 hover:text-white transition-colors">Sign In</a>
-              <button className="bg-white/10 hover:bg-white/20 text-white px-5 py-2.5 rounded-full text-sm font-semibold transition-all border border-white/10 hover:border-white/20">
-                Get Started
-              </button>
-            </div>
-          </div>
-        </header>
+        <Navbar />
 
         {/* Hero Section */}
         <div className="w-full flex flex-col items-center pt-24 pb-16 px-4 text-center max-w-5xl mx-auto">

@@ -1,22 +1,52 @@
 import { GoogleGenerativeAI } from '@google/generative-ai';
 import { NextResponse } from 'next/server';
-
+import { currentUser } from '@clerk/nextjs/server';
+import { db } from '@/lib/db';
 
 export async function POST(req: Request) {
     try {
+        const user = await currentUser();
+
+        if (!user || !user.id) {
+            return NextResponse.json(
+                { error: 'Unauthorized. Please sign in.' },
+                { status: 401 }
+            );
+        }
+
         const { text, platform } = await req.json();
         const apiKey = process.env.GEMINI_API_KEY;
 
-        console.log('API Key present:', !!apiKey); // Debug log
-
         if (!apiKey) {
-            console.error('API Key is missing');
             return NextResponse.json(
-                { error: 'API Key not found. Please add GEMINI_API_KEY to .env.local' },
+                { error: 'API Key not found.' },
                 { status: 500 }
             );
         }
 
+        // 1. Sync User to DB if not exists
+        let dbUser = await db.user.findUnique({
+            where: { email: user.emailAddresses[0].emailAddress }
+        });
+
+        if (!dbUser) {
+            dbUser = await db.user.create({
+                data: {
+                    email: user.emailAddresses[0].emailAddress,
+                    id: user.id, // Use Clerk ID as DB ID
+                }
+            });
+        }
+
+        // 2. Check Credits
+        if (dbUser.credits <= 0 && dbUser.plan === 'FREE') {
+            return NextResponse.json(
+                { error: 'You have reached your monthly limit. Please upgrade to Pro.' },
+                { status: 403 }
+            );
+        }
+
+        // 3. Generate Content
         const genAI = new GoogleGenerativeAI(apiKey);
         const model = genAI.getGenerativeModel({ model: 'gemini-2.0-flash' });
 
@@ -61,10 +91,25 @@ export async function POST(req: Request) {
         const response = await result.response;
         const generatedText = response.text();
 
+        // 4. Save to History & Deduct Credit
+        await db.$transaction([
+            db.generation.create({
+                data: {
+                    userId: dbUser.id,
+                    originalText: text,
+                    generatedText: generatedText,
+                    platform: platform
+                }
+            }),
+            db.user.update({
+                where: { id: dbUser.id },
+                data: { credits: { decrement: 1 } }
+            })
+        ]);
+
         return NextResponse.json({ result: generatedText });
     } catch (error: any) {
         console.error('Detailed API Error:', error);
-        console.error('Error Message:', error.message);
         return NextResponse.json(
             { error: `Failed to generate content: ${error.message || 'Unknown error'}` },
             { status: 500 }
