@@ -19,7 +19,7 @@ Writtr.io is an AI-powered content repurposing tool that helps creators, markete
 
 - **Framework**: [Next.js 14](https://nextjs.org/) (App Router)
 - **Styling**: [Tailwind CSS v4](https://tailwindcss.com/)
-- **AI Model**: [Google Gemini 2.0 Flash](https://deepmind.google/technologies/gemini/)
+- **AI Model**: Google Gemini 3 Flash Preview (via Google Generative AI SDK)
 - **Icons**: [Lucide React](https://lucide.dev/)
 
 ## 🏁 Getting Started

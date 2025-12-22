@@ -3,6 +3,8 @@ import { NextResponse } from 'next/server';
 import { currentUser } from '@clerk/nextjs/server';
 import { db } from '@/lib/db';
 
+import { PROMPTS } from '@/lib/prompts';
+
 export async function POST(req: Request) {
     try {
         const user = await currentUser();
@@ -64,7 +66,7 @@ export async function POST(req: Request) {
         }
 
         // 2. Check Credits
-        if (dbUser.credits <= 0) {
+        if (dbUser.plan !== 'PRO' && dbUser.credits <= 0) {
             return NextResponse.json(
                 { error: 'You have reached your monthly limit. Please upgrade to Pro.' },
                 { status: 403 }
@@ -73,43 +75,22 @@ export async function POST(req: Request) {
 
         // 3. Generate Content
         const genAI = new GoogleGenerativeAI(apiKey);
-        const model = genAI.getGenerativeModel({ model: 'gemini-1.5-flash' });
+        const model = genAI.getGenerativeModel({ model: 'gemini-3-flash-preview' });
 
         let prompt = '';
 
         switch (platform) {
             case 'twitter':
-                prompt = `You are a viral Twitter ghostwriter. Turn the following text into a high-engagement SEO optimized Twitter thread. 
-        - Start with a punchy hook (under 280 chars).
-        - Break the content into 5-10 tweets.
-        - Use simple language, short sentences, and emojis sparingly.
-        - End with a call to action.
-        
-        Original Text:
-        ${text}`;
+                prompt = PROMPTS.twitter(text);
                 break;
             case 'linkedin':
-                prompt = `You are a LinkedIn Top Voice. Rewrite the following text into a professional, engaging SEO optimized LinkedIn post.
-        - Use a "Hook-Body-Conclusion" structure.
-        - Use bullet points for readability.
-        - Keep the tone professional but conversational.
-        - Add 3-5 relevant hashtags at the end.
-        
-        Original Text:
-        ${text}`;
+                prompt = PROMPTS.linkedin(text);
                 break;
             case 'instagram':
-                prompt = `You are a social media manager. Create an SEO optimized Instagram caption for a post based on this text.
-        - Start with an engaging headline.
-        - Write a relatable caption (approx 100-150 words).
-        - Include a question to drive comments.
-        - Add a block of 30 relevant hashtags at the bottom.
-        
-        Original Text:
-        ${text}`;
+                prompt = PROMPTS.instagram(text);
                 break;
             default:
-                prompt = `Rewrite the following text for social media:\n${text}`;
+                prompt = PROMPTS.default(text);
         }
 
         const result = await model.generateContent(prompt);
@@ -117,7 +98,7 @@ export async function POST(req: Request) {
         const generatedText = response.text();
 
         // 4. Save to History & Deduct Credit
-        await db.$transaction([
+        const transactionOps: any[] = [
             db.generation.create({
                 data: {
                     userId: dbUser.id,
@@ -125,12 +106,20 @@ export async function POST(req: Request) {
                     generatedText: generatedText,
                     platform: platform
                 }
-            }),
-            db.user.update({
-                where: { id: dbUser.id },
-                data: { credits: { decrement: 1 } }
             })
-        ]);
+        ];
+
+        // Only deduct credits if user is not PRO
+        if (dbUser.plan !== 'PRO') {
+            transactionOps.push(
+                db.user.update({
+                    where: { id: dbUser.id },
+                    data: { credits: { decrement: 1 } }
+                })
+            );
+        }
+
+        await db.$transaction(transactionOps);
 
         return NextResponse.json({ result: generatedText });
     } catch (error: unknown) {

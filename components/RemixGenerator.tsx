@@ -84,7 +84,6 @@ export default function RemixGenerator() {
     setIsLoading(true);
 
     try {
-      // TODO: Replace with your actual API call
       const response = await fetch('/api/generate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
