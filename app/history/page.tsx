@@ -12,9 +12,18 @@ export default async function Dashboard() {
         redirect("/sign-in");
     }
 
+    const userEmail = user.emailAddresses?.[0]?.emailAddress;
+    if (!userEmail) {
+        redirect("/sign-in");
+    }
+
+    const dbUser = await db.user.findUnique({
+        where: { email: userEmail }
+    });
+
     const history = await db.generation.findMany({
         where: {
-            userId: user.id,
+            userId: dbUser?.id ?? "",
         },
         orderBy: {
             createdAt: "desc",
